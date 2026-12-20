@@ -158,7 +158,7 @@ DMs from the server before requesting a trial.
 | `/systems`                                                                  | support  | Systems configured for this server                                    |
 | `/reset system license_key`                                                 | support  | Reset the HWID claimed by a key                                       |
 | `/freeze system license_key [compensate]` / `/unfreeze system license_key`  | support  | Freeze or unfreeze a key; `compensate` returns the frozen time to the expiry when unfrozen |
-| `/gen system [count] [expiry] [duration] [expires_at] [notes] [free_trial] [format] [reseller]` | generate | Create 1–100 keys, optionally with a custom format or reseller assignment |
+| `/gen system [count] [expiry] [duration] [expires_at] [notes] [free_trial] [format] [reseller] [deduct_allowance]` | generate | Create 1–100 keys, optionally with a custom format, reseller assignment, or reseller allowance deduction |
 | `/trial`                                                                    | —        | Request an opted-in individual free-trial key by DM                  |
 | `/addtime system license_key duration`                                      | manage   | Add time to a key's expiry                                            |
 | `/deletekey system license_key`                                             | manage   | Permanently delete a key (confirmation prompt)                        |
@@ -167,9 +167,11 @@ DMs from the server before requesting a trial.
 | `/resume system [compensate]`                                               | manage   | Resume; optionally extend key expiries by the paused duration         |
 | `/variable get/create/update/delete`                                        | manage   | Manage server-side variables; update accepts an optional `new_name` |
 | `/reseller list system` / `/reseller show system token`                     | manage   | List resellers or show one reseller's permissions and allowance       |
+| `/reseller prices system`                                                   | manage   | Show per-duration dollar prices for reseller allowances               |
 | `/reseller create system name …`                                            | manage   | Create a reseller with permissions and an optional allowance          |
 | `/reseller permissions system token [flags]`                                | manage   | Replace permissions; omitted flags keep their current value           |
 | `/reseller allowance system token type [limits]`                            | manage   | Replace (or disable) a reseller's allowance                           |
+| `/reseller allowance-check system token [count] [expiry] …`                 | manage   | Check whether a reseller can generate a prospective key batch         |
 | `/reseller allowance-remove system token`                                   | manage   | Remove a reseller's allowance                                         |
 | `/reseller reset-password system token`                                     | manage   | Generate a new reseller password (shown once)                         |
 | `/reseller delete system token`                                             | manage   | Permanently delete a reseller and its allowance (confirmation prompt) |

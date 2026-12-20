@@ -14,13 +14,20 @@ from ..api import (
     ALLOWANCE_DURATION,
     ALLOWANCE_OVERALL,
     RESELLER_NAME_MAX,
+    AfterRedemption,
     Allowance,
+    ExpiresAt,
+    Expiry,
+    Perpetual,
     ResellerPermissions,
 )
 from ..autocomplete import system_autocomplete
 from ..views import confirm
 
 _ALLOWANCE_NONE = "none"
+_LIFETIME = "lifetime"
+_AFTER_REDEMPTION = "after_redemption"
+_AT_DATE = "at"
 
 _KEY_LIMIT = app_commands.Range[int, 0, 4_294_967_295]
 
@@ -212,6 +219,74 @@ class ResellersCog(commands.Cog):
         await interaction.followup.send(embed=embed, ephemeral=True)
         await self.bot.send_log(interaction, embed)
 
+    # ------------------------------------------------------------------ prices
+
+    @reseller.command(name="prices", description="Show per-duration reseller key prices")
+    @app_commands.autocomplete(system=system_autocomplete)
+    async def reseller_prices(self, interaction: discord.Interaction, system: str) -> None:
+        _, _, api, error = guards.resolve_command_target(
+            self.bot, interaction, system, permissions.TIER_MANAGE
+        )
+        if error is not None:
+            return await interaction.response.send_message(embed=error, ephemeral=True)
+
+        await interaction.response.defer(ephemeral=True)
+        prices = await api.get_reseller_prices()
+        await interaction.followup.send(
+            embed=embeds.reseller_prices(system, prices), ephemeral=True
+        )
+
+    # --------------------------------------------------------- allowance-check
+
+    @reseller.command(
+        name="allowance-check",
+        description="Check if a reseller can generate a prospective key batch",
+    )
+    @app_commands.autocomplete(system=system_autocomplete)
+    @app_commands.describe(
+        token="The reseller token from /reseller list",
+        count="How many keys to check (1-100)",
+        expiry="When the prospective keys would expire",
+        duration="Expiry duration, e.g. 7d or 30d (expiry = after redemption)",
+        expires_at="Fixed expiry date, YYYY-MM-DD [HH:MM] UTC (expiry = at date)",
+    )
+    @app_commands.choices(
+        expiry=[
+            app_commands.Choice(name="Lifetime (never expires)", value=_LIFETIME),
+            app_commands.Choice(name="Duration after redemption (set duration)", value=_AFTER_REDEMPTION),
+            app_commands.Choice(name="Fixed date (set expires_at)", value=_AT_DATE),
+        ]
+    )
+    async def reseller_allowance_check(
+        self,
+        interaction: discord.Interaction,
+        system: str,
+        token: str,
+        count: app_commands.Range[int, 1, 100] = 1,
+        expiry: str = _LIFETIME,
+        duration: str = "",
+        expires_at: str = "",
+    ) -> None:
+        _, _, api, error = guards.resolve_command_target(
+            self.bot, interaction, system, permissions.TIER_MANAGE
+        )
+        if error is not None:
+            return await interaction.response.send_message(embed=error, ephemeral=True)
+
+        try:
+            expiry_object, expiry_label = self._build_expiry(expiry, duration, expires_at)
+        except ValueError as value_error:
+            return await interaction.response.send_message(
+                embed=embeds.error(str(value_error)), ephemeral=True
+            )
+
+        await interaction.response.defer(ephemeral=True)
+        check = await api.check_reseller_allowance(token, count, expiry=expiry_object)
+        await interaction.followup.send(
+            embed=embeds.reseller_allowance_check(system, token, check, expiry_label=expiry_label),
+            ephemeral=True,
+        )
+
     # -------------------------------------------------------------- allowance
 
     @reseller.command(name="allowance", description="Replace a reseller's key allowance")
@@ -346,6 +421,26 @@ class ResellersCog(commands.Cog):
         await self.bot.send_log(interaction, embed)
 
     # -------------------------------------------------------------- internals
+
+    @staticmethod
+    def _build_expiry(expiry: str, duration: str, expires_at: str) -> tuple[Expiry, str]:
+        if expiry == _LIFETIME:
+            if duration or expires_at:
+                raise ValueError("duration/expires_at only apply to the other expiry modes.")
+            return Perpetual(), "Lifetime"
+        if expiry == _AFTER_REDEMPTION:
+            if expires_at:
+                raise ValueError("expires_at only applies when expiry is 'Fixed date'.")
+            seconds = fmt.parse_duration(duration)
+            return AfterRedemption(seconds), f"{fmt.format_duration(seconds)} after redemption"
+        if expiry == _AT_DATE:
+            if duration:
+                raise ValueError("duration only applies when expiry is 'Duration after redemption'.")
+            when = fmt.parse_input_datetime(expires_at)
+            if when <= fmt.utc_now():
+                raise ValueError("The fixed expiry date must be in the future.")
+            return ExpiresAt(when), fmt.timestamp_line(when)
+        raise ValueError("Pick an expiry from the list.")
 
     @staticmethod
     def _build_allowance(

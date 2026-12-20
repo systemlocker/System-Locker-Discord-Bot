@@ -56,6 +56,7 @@ class KeysCog(commands.Cog):
         free_trial="Mark the generated keys as free trials",
         format="Optional custom key format; requires a plan with custom formats",
         reseller="Optional reseller token to assign the generated keys to",
+        deduct_allowance="Spend the batch from the reseller's allowance (requires reseller)",
     )
     @app_commands.choices(
         expiry=[
@@ -76,12 +77,24 @@ class KeysCog(commands.Cog):
         free_trial: bool = False,
         format: app_commands.Range[str, 1, 64] | None = None,
         reseller: str | None = None,
+        deduct_allowance: bool = False,
     ) -> None:
         _, _, api, error = guards.resolve_command_target(
             self.bot, interaction, system, permissions.TIER_GENERATE
         )
         if error is not None:
             return await interaction.response.send_message(embed=error, ephemeral=True)
+
+        if deduct_allowance and not (reseller and reseller.strip()):
+            return await interaction.response.send_message(
+                embed=embeds.error("Deducting from an allowance requires a reseller."),
+                ephemeral=True,
+            )
+        if deduct_allowance and free_trial:
+            return await interaction.response.send_message(
+                embed=embeds.error("Free-trial keys cannot be deducted from a reseller allowance."),
+                ephemeral=True,
+            )
 
         try:
             expiry_object, expiry_label = self._build_expiry(expiry, duration, expires_at)
@@ -98,6 +111,7 @@ class KeysCog(commands.Cog):
             free_trial=free_trial,
             format=format,
             reseller=reseller,
+            deduct_allowance=deduct_allowance,
         )
 
         embed = embeds.keys_generated(
@@ -109,6 +123,7 @@ class KeysCog(commands.Cog):
             requested_by=interaction.user,
             key_format=format,
             reseller=reseller,
+            deduct_allowance=deduct_allowance,
         )
         # Long custom keys can exceed an embed field even in a small batch.
         if len(keys) > 10 or sum(len(key) + 3 for key in keys) > 900:

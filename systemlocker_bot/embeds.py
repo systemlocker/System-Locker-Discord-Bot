@@ -197,6 +197,7 @@ def keys_generated(
     requested_by: discord.abc.User,
     key_format: str | None = None,
     reseller: str | None = None,
+    deduct_allowance: bool = False,
 ) -> discord.Embed:
     embed = base(f"🔑 {len(keys)} key(s) generated", discord.Color.green(), system_name)
     embed.add_field(name="Expiry", value=expiry_label, inline=True)
@@ -207,6 +208,8 @@ def keys_generated(
         embed.add_field(name="Key format", value=fmt.shorten(key_format, 64), inline=True)
     if reseller is not None:
         embed.add_field(name="Reseller", value=fmt.shorten(reseller, 128), inline=True)
+    if deduct_allowance:
+        embed.add_field(name="Allowance deducted", value="Yes", inline=True)
     preview_lines: list[str] = []
     for key in keys[:10]:
         line = f"`{key}`"
@@ -441,6 +444,46 @@ def reseller_allowance(system_name: str, token: str, allowance: Allowance | None
 def reseller_allowance_removed(system_name: str, token: str) -> discord.Embed:
     embed = base("🧮 Allowance removed", discord.Color.red(), system_name)
     embed.description = f"The allowance for `{fmt.shorten(token, 64)}` was removed."
+    return embed
+
+
+def reseller_prices(system_name: str, prices: Mapping[str, str | None]) -> discord.Embed:
+    embed = base("💵 Reseller key prices", _RESELLER_COLOR, system_name)
+    lines = [
+        f"{label}: **${prices[attr]}**" if prices.get(attr) is not None else f"{label}: Not priced"
+        for label, attr in _DURATION_LIMIT_LABELS
+    ]
+    embed.description = "\n".join(lines)
+    return embed
+
+
+def reseller_allowance_check(
+    system_name: str,
+    token: str,
+    check: Any,
+    *,
+    expiry_label: str,
+) -> discord.Embed:
+    color = discord.Color.green() if check.allowed else discord.Color.orange()
+    embed = base("🧮 Reseller allowance check", color, system_name)
+    embed.add_field(name="Token", value=f"`{fmt.shorten(token, 64)}`", inline=False)
+    embed.add_field(name="Allowed", value=_YES_NO[check.allowed], inline=True)
+    embed.add_field(name="Can create keys", value=_YES_NO[check.can_create_keys], inline=True)
+    embed.add_field(name="Batch", value=f"{check.count} key(s) — {expiry_label}", inline=False)
+    allowance = check.allowance
+    if allowance is None:
+        detail = "No allowance configured (unmetered)."
+    elif allowance.get("type") == "money":
+        price = f"${allowance['price']}" if allowance.get("price") is not None else "Not priced"
+        balance = f"${allowance.get('balance', '0.00')}"
+        detail = f"Bucket: `{allowance.get('limit', '—')}`\nPrice per key: **{price}**\nBalance: **{balance}**"
+    else:
+        detail = (
+            f"Type: `{allowance.get('type', '—')}`\n"
+            f"Bucket: `{allowance.get('limit', '—')}`\n"
+            f"Remaining: **{allowance.get('remaining', 0)}**"
+        )
+    embed.add_field(name="Allowance", value=detail, inline=False)
     return embed
 
 

@@ -131,6 +131,7 @@ class Variable:
 
 ALLOWANCE_OVERALL = "overall"
 ALLOWANCE_DURATION = "duration"
+ALLOWANCE_MONEY = "money"
 
 KEY_LIMIT_MIN = 0
 KEY_LIMIT_MAX = 4_294_967_295
@@ -245,6 +246,14 @@ class Allowance:
 class ResellerSummary:
     token: str
     name: str
+
+
+@dataclass(frozen=True)
+class ResellerAllowanceCheck:
+    count: int
+    can_create_keys: bool
+    allowed: bool
+    allowance: dict[str, Any] | None
 
 
 @dataclass(frozen=True)
@@ -559,9 +568,14 @@ class ManagementApi:
         free_trial: bool = False,
         format: str | None = None,
         reseller: str | None = None,
+        deduct_allowance: bool = False,
     ) -> list[str]:
         if type(count) is not int or not 1 <= count <= 100:
             raise ValueError("count must be between 1 and 100.")
+        if deduct_allowance and not (reseller and reseller.strip()):
+            raise ValueError("deduct_allowance requires a reseller.")
+        if deduct_allowance and free_trial:
+            raise ValueError("deduct_allowance cannot be combined with free_trial.")
         body: dict[str, Any] = {"count": count}
         body["expiry"] = (expiry or Perpetual()).to_body()
         if notes is not None:
@@ -570,6 +584,8 @@ class ManagementApi:
         for field, value in (("format", format), ("reseller", reseller)):
             if value is not None:
                 body[field] = value
+        if deduct_allowance:
+            body["deduct_allowance"] = True
         data = await self._request("POST", f"{self._system_path()}/keys", json_body=body)
         keys = _as_list(data.get("keys")) if isinstance(data, dict) else _as_list(data)
         return [str(key) for key in keys]
@@ -757,8 +773,47 @@ class ManagementApi:
         )
         return self._permissions(data)
 
+    async def get_reseller_prices(self) -> dict[str, str | None]:
+        data = await self._request("GET", f"{self._system_path()}/reseller-prices")
+        if not isinstance(data, Mapping):
+            raise ApiTransportError("The API returned invalid reseller prices.")
+        return {
+            field: (None if data.get(field) is None else str(data.get(field)))
+            for field in _DURATION_LIMIT_FIELDS
+        }
+
     async def get_reseller_allowance(self, token: str) -> Allowance | None:
         return self._allowance(await self._request("GET", f"{self._reseller_path(token)}/allowance"))
+
+    async def check_reseller_allowance(
+        self,
+        token: str,
+        count: int = 1,
+        *,
+        expiry: Expiry | None = None,
+    ) -> ResellerAllowanceCheck:
+        if type(count) is not int or not 1 <= count <= 100:
+            raise ValueError("count must be between 1 and 100.")
+        # Reuse the expiry body shape as flat GET query parameters (type, plus seconds or at).
+        expiry_body = (expiry or Perpetual()).to_body()
+        params: dict[str, Any] = {"count": count, "type": expiry_body["type"]}
+        if "seconds" in expiry_body:
+            params["seconds"] = expiry_body["seconds"]
+        elif "at" in expiry_body:
+            params["at"] = expiry_body["at"]
+        data = await self._request(
+            "GET", f"{self._reseller_path(token)}/allowance/check", params=params
+        )
+        if not isinstance(data, Mapping):
+            raise ApiTransportError("The API returned an invalid allowance check.")
+        raw_allowance = data.get("allowance")
+        allowance = dict(raw_allowance) if isinstance(raw_allowance, Mapping) else None
+        return ResellerAllowanceCheck(
+            count=int(data.get("count") or count),
+            can_create_keys=bool(data.get("can_create_keys")),
+            allowed=bool(data.get("allowed")),
+            allowance=allowance,
+        )
 
     async def set_reseller_allowance(self, token: str, allowance: Allowance) -> Allowance | None:
         data = await self._request(

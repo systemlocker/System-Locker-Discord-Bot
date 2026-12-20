@@ -22,7 +22,7 @@ _COMMANDS = {
         ("/nightflyer leases system [license_key] [page]", "Inspect offline leases and devices"),
     ),
     permissions.TIER_GENERATE: (
-        ("/gen system [count] [expiry] …", "Generate 1-100 keys; optional format and reseller"),
+        ("/gen system [count] [expiry] …", "Generate 1-100 keys; optional format, reseller, and allowance deduction"),
     ),
     permissions.TIER_MANAGE: (
         ("/addtime system license_key duration", "Add time to a key, e.g. 7d or 12h30m"),
@@ -31,10 +31,10 @@ _COMMANDS = {
         ("/pause system", "Pause online authentication (asks to confirm)"),
         ("/resume system [compensate]", "Resume a paused system"),
         ("/variable get|create|update|delete", "Manage server-side variables; update can rename"),
-        ("/reseller list|show system", "List resellers or show one reseller"),
+        ("/reseller list|show|prices system", "List resellers, show one reseller, or view key prices"),
         (
-            "/reseller create|permissions|allowance|reset-password|delete",
-            "Create resellers, manage permissions and allowances",
+            "/reseller create|permissions|allowance|allowance-check|reset-password|delete",
+            "Create resellers, manage/check allowances, and rotate passwords",
         ),
         ("/iplookup system ip", "Aegis IP lookup"),
         ("/permissions system", "Show the credential's granted scopes"),
