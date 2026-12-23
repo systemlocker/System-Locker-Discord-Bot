@@ -1,10 +1,13 @@
 # System Locker Discord Bot
 
 Official self-hosted Discord bot for staff who support **System Locker**
-customers in their own server. Issue licenses, investigate authentication
-problems, reset hardware bindings, and manage Nightflyer offline leases
-without leaving Discord. It uses **Management API v2**, with role-controlled
-commands for variables, resellers, system pauses, and Aegis IP lookups.
+customers in their own server (see [Automate Licensing with Discord](https://systemlocker.net/solutions/automate-licensing-with-discord)).
+Issue licenses, investigate authentication problems, reset hardware bindings,
+and manage [Nightflyer offline leases](https://systemlocker.net/documentation/nightflyer)
+without leaving Discord. It uses **[Management API v2](https://systemlocker.net/documentation/management-api)**,
+with role-controlled commands for [variables](https://systemlocker.net/documentation/variables),
+[resellers](https://systemlocker.net/solutions/software-reseller-program),
+system pauses, and Aegis IP lookups.
 
 The bot is a server-side tool: it holds a management credential and speaks
 only to `https://systemlocker.net`. It is intended for the staff of one
@@ -281,6 +284,14 @@ The bot writes to the console and keeps an append-only audit trail in
 its arguments. If `log_channel` is set, mutations are also mirrored there
 as embeds. Both contain key material and, with `/keylogs` and `/iplookup`,
 usernames and IP addresses — treat them as sensitive.
+
+## Documentation
+
+- [Automate Licensing with Discord](https://systemlocker.net/solutions/automate-licensing-with-discord): self-hosted bot overview, staff tiers, and workflows
+- [Management API Reference](https://systemlocker.net/documentation/management-api): scoped v2 credentials, endpoints, and rate limits
+- [Nightflyer API Reference](https://systemlocker.net/documentation/nightflyer): offline lease policies, inspection, and revocation
+- [Run a Software Reseller Program](https://systemlocker.net/solutions/software-reseller-program): reseller permissions and key allowances
+- [Server-side Variables Reference](https://systemlocker.net/documentation/variables): managing protected application values
 
 ## Security
 

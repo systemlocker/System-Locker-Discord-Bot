@@ -6,8 +6,8 @@ This bot is a **server-side management tool**. It authenticates to the
 System Locker Management API v2 with a bearer credential and exposes the
 resulting capabilities to selected Discord roles. Two secrets are involved:
 
-1. **The Discord bot token** — full control of the bot user.
-2. **The management credential** (`slm_…`) — control of one System Locker
+1. **The Discord bot token**: full control of the bot user.
+2. **The management credential** (`slm_…`): control of one System Locker
    system, limited only by the scopes selected when it was created.
 
 Both belong only on infrastructure you control. Never commit them, never
